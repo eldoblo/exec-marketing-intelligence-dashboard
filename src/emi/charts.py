@@ -5,6 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
+from emi.branding import label_brand
 from emi.catalog import BRAND_COLORS
 
 _INK = "#1c1915"
@@ -71,7 +72,7 @@ def line_vs_goal(frame: pd.DataFrame, actual: str, target: str, title: str) -> g
                 go.Scatter(
                     x=part["week_start"],
                     y=part[actual],
-                    name=str(name),
+                    name=label_brand(str(name)) if key == "brand" else str(name),
                     mode="lines",
                     line=dict(color=color, width=2.2),
                 )

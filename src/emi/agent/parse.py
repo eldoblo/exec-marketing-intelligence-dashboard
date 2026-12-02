@@ -10,6 +10,7 @@ from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from emi.branding import canonicalize_question
 from emi.catalog import AS_OF, DATA_START, DATA_THROUGH, GCC, MARKET_ALIASES
 from emi.format import fmt_date
 from emi.scope import Scope
@@ -65,7 +66,7 @@ class Plan:
 
 
 def plan_question(question: str, sidebar: Scope) -> Plan:
-    text = question.lower().strip()
+    text = canonicalize_question(question).lower().strip()
     is_report = any(hint in text for hint in _REPORT_HINTS)
     brands, brands_mentioned = _brands(text)
     markets, markets_mentioned = _markets(text)

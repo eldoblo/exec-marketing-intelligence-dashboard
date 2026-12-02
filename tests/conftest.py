@@ -7,6 +7,7 @@ from emi.store import Store, get_store
 def _no_live_model(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("EMI_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("DEMO_NEUTRAL_BRANDING", raising=False)
 
 
 @pytest.fixture(scope="session")

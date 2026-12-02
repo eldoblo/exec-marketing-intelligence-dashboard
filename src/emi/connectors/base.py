@@ -11,6 +11,7 @@ from abc import ABC, abstractmethod
 
 import pandas as pd
 
+from emi.branding import label_vendor, scrub
 from emi.scope import Scope
 from emi.store import Store
 
@@ -30,8 +31,8 @@ class Connector(ABC):
 
     def health(self) -> dict[str, str]:
         return {
-            "system": self.system,
+            "system": label_vendor(self.system),
             "mode": self.mode,
             "status": "ok",
-            "summary": self.real_api,
+            "summary": scrub(self.real_api),
         }

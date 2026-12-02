@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from emi.agent.llm import rephrase
+from emi.branding import scrub
 from emi.agent.parse import Plan, plan_question
 from emi.agent.render import render
 from emi.catalog import DISCLAIMER
@@ -32,6 +33,7 @@ def ask(question: str, sidebar: Scope, store: Store | None = None, complete=None
     if reason:
         draft = f"{DISCLAIMER}\n\n{reason}\n"
         text, engine = rephrase(question, draft, complete=complete)
+        text = scrub(text)
         return Reply(
             markdown=text,
             engine=engine,
@@ -45,6 +47,7 @@ def ask(question: str, sidebar: Scope, store: Store | None = None, complete=None
     results = run_tools(planned.tools, hub, store, planned.scope)
     draft = render(planned, results)
     text, engine = rephrase(question, draft, complete=complete)
+    text = scrub(text)
     return Reply(
         markdown=text,
         engine=engine,

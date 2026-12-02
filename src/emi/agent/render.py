@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from emi.agent.parse import Plan
+from emi.branding import scrub
 from emi.catalog import AS_OF, DISCLAIMER
 from emi.format import STATUS_LABEL, fmt_date, fmt_value
 
@@ -14,8 +15,10 @@ _CLOCK = (
 
 def render(plan: Plan, results: dict) -> str:
     if plan.is_report:
-        return _report(plan, results)
-    return _brief(plan, results)
+        text = _report(plan, results)
+    else:
+        text = _brief(plan, results)
+    return scrub(text)
 
 
 def _brief(plan: Plan, results: dict) -> str:

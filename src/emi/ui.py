@@ -12,6 +12,7 @@ import streamlit as st
 from emi.agent.pdf import build_pdf
 from emi.agent.service import ask
 from emi.agent.tools import tool_scorecard
+from emi.branding import canonical_brand, display_brand_choices, label_brand, label_vendor, neutral, scrub
 from emi.catalog import (
     AS_OF,
     DATA_START,
@@ -24,7 +25,7 @@ from emi.catalog import (
 from emi.charts import funnel, horizontal_bars, line_vs_goal, sov_bars, stacked_sentiment
 from emi.connectors import hub_for
 from emi.format import fmt_date
-from emi.scope import Scope, brand_choices, market_choices, scope_from_sidebar
+from emi.scope import Scope, market_choices, scope_from_sidebar
 from emi.store import empty_reason, get_store
 from emi.theme import CSS
 
@@ -89,21 +90,30 @@ def main() -> None:
         _assistant(store, scope)
     else:
         _sources(hub)
-    st.markdown(
-        '<p class="foot-note">Marketing Intelligence Desk is a reference build by Ahmed Abdelghani, '
-        "inspired by marketing intelligence work he led at Beyond ONE (Virgin Mobile, Friendi, Friendi Pay). "
-        "It is not that company's system. Every figure on this page is synthetic.</p>",
-        unsafe_allow_html=True,
-    )
+    if neutral():
+        foot = (
+            "Marketing Intelligence Desk is a synthetic reference build by Ahmed Abdelghani. "
+            "Every figure on this page is synthetic."
+        )
+    else:
+        foot = (
+            "Marketing Intelligence Desk is a reference build by Ahmed Abdelghani, "
+            "inspired by marketing intelligence work he led at Beyond ONE (Virgin Mobile, Friendi, Friendi Pay). "
+            "It is not that company's system. Every figure on this page is synthetic."
+        )
+    st.markdown(f'<p class="foot-note">{html.escape(foot)}</p>', unsafe_allow_html=True)
 
 
 def _boot() -> None:
     if st.session_state.get("_booted"):
         return
-    brand = _qp("brand", "Virgin Mobile")
+    choices = display_brand_choices()
+    requested = _qp("brand", label_brand("Virgin Mobile"))
+    resolved = canonical_brand(requested)
+    brand = label_brand(resolved) if resolved in choices or resolved in {"Virgin Mobile", "Friendi", "Friendi Pay"} else requested
+    if brand not in choices:
+        brand = label_brand("Virgin Mobile")
     market = _qp("market", "UAE")
-    if brand not in brand_choices():
-        brand = "Virgin Mobile"
     if market not in market_choices():
         market = "UAE"
     start = _parse_date(_qp("start", ""), DEFAULT_RANGE_START)
@@ -160,7 +170,7 @@ def _header() -> None:
 def _sidebar() -> Scope:
     st.sidebar.markdown('<span class="side-badge">Synthetic demo data</span>', unsafe_allow_html=True)
     st.sidebar.markdown("**Filters**")
-    st.sidebar.selectbox("Brand", brand_choices(), key="brand")
+    st.sidebar.selectbox("Brand", display_brand_choices(), key="brand")
     st.sidebar.selectbox("Market", market_choices(), key="market")
     picked = st.sidebar.date_input(
         "Date range",
@@ -188,7 +198,7 @@ def _sidebar() -> Scope:
 def _scope_line(scope: Scope, store) -> None:
     weeks = store.weekly(scope)["week_start"].nunique() if empty_reason(scope, store) is None else 0
     st.markdown(
-        f'<p class="scope-line"><strong>{html.escape(scope.brand_label())}</strong> · '
+        f'<p class="scope-line"><strong>{html.escape(scrub(scope.brand_label()))}</strong> · '
         f"{html.escape(scope.market_label())} · {fmt_date(scope.start)} – {fmt_date(scope.end)}"
         f" · {weeks} seeded week{'s' if weeks != 1 else ''}</p>",
         unsafe_allow_html=True,
@@ -200,7 +210,7 @@ def _guard(store, scope) -> bool:
     if reason is None:
         return True
     st.markdown(
-        f'<div class="empty"><p class="eyebrow">Nothing seeded here</p><p>{html.escape(reason)}</p></div>',
+        f'<div class="empty"><p class="eyebrow">Nothing seeded here</p><p>{html.escape(scrub(reason))}</p></div>',
         unsafe_allow_html=True,
     )
     return False
@@ -213,7 +223,7 @@ def _overview(store, hub, scope: Scope) -> None:
     payload = tool_scorecard(store, scope)
     reading = payload["reading"]
     if reading:
-        items = "".join(f"<p>{html.escape(line)}</p>" for line in reading)
+        items = "".join(f"<p>{html.escape(scrub(line))}</p>" for line in reading)
         st.markdown(
             f'<div class="callout"><p class="eyebrow">Desk reading</p>{items}</div>',
             unsafe_allow_html=True,
@@ -247,9 +257,9 @@ def _overview(store, hub, scope: Scope) -> None:
         _move_preview(hub, scope)
     st.markdown(
         '<div class="src-row">'
-        '<span class="src">Marketo · mock</span>'
-        '<span class="src">Adjust · mock</span>'
-        '<span class="src">Meltwater · mock</span>'
+        f'<span class="src">{html.escape(label_vendor("Marketo"))} · mock</span>'
+        f'<span class="src">{html.escape(label_vendor("Adjust"))} · mock</span>'
+        f'<span class="src">{html.escape(label_vendor("Meltwater"))} · mock</span>'
         '<span class="src">Competitor log · fictional brands</span>'
         '<span class="src">Compliance register · fictional items</span>'
         "</div>",
@@ -284,12 +294,12 @@ def _sov_block(hub, scope: Scope) -> None:
     values: list[float] = []
     if coverage["brand"].nunique() == 1:
         weight = coverage["mentions"].sum()
-        labels.append(str(coverage["brand"].iloc[0]))
+        labels.append(label_brand(str(coverage["brand"].iloc[0])))
         values.append(float((coverage["sov"] * coverage["mentions"]).sum() / weight) if weight else 0)
     else:
         for brand, part in coverage.groupby("brand"):
             weight = part["mentions"].sum()
-            labels.append(str(brand))
+            labels.append(label_brand(str(brand)))
             values.append(float((part["sov"] * part["mentions"]).sum() / weight) if weight else 0)
     if not competitors.empty:
         for name, part in competitors.groupby("competitor"):
@@ -321,7 +331,7 @@ def _risk_preview(hub, scope: Scope) -> None:
             "<div class='risk-line'><strong>"
             + html.escape(f"{row['title']} · {row['status']}")
             + "</strong><br/>"
-            + html.escape(f"{row['brand']} · {row['market']} · {row['domain']} · {row['severity']}. {row['summary']}")
+            + html.escape(scrub(f"{label_brand(row['brand'])} · {row['market']} · {row['domain']} · {row['severity']}. {row['summary']}"))
             + "</div>"
         )
     st.markdown("".join(chunks), unsafe_allow_html=True)
@@ -347,7 +357,7 @@ def _move_preview(hub, scope: Scope) -> None:
 def _prompt_row(title: str) -> None:
     st.markdown(f'<p class="section-title">{html.escape(title)}</p>', unsafe_allow_html=True)
     columns = st.columns(3)
-    for index, prompt in enumerate(PROMPTS[:3]):
+    for index, prompt in enumerate(suggested_prompts()[:3]):
         columns[index].button(prompt, on_click=_queue, args=(prompt,), use_container_width=True, key=f"prompt-{title}-{index}")
 
 
@@ -531,7 +541,7 @@ def _risk(hub, scope: Scope, store) -> None:
     show = pd.DataFrame(
         {
             "ID": frame["risk_id"],
-            "Brand": frame["brand"],
+            "Brand": frame["brand"].map(label_brand),
             "Market": frame["market"],
             "Domain": frame["domain"],
             "Severity": frame["severity"],
@@ -582,7 +592,7 @@ def _assistant(store, scope: Scope) -> None:
     if st.session_state.get("messages"):
         st.button("Clear conversation", on_click=_clear)
     st.markdown('<p class="section-help">Suggested questions</p>', unsafe_allow_html=True)
-    for index, prompt in enumerate(PROMPTS):
+    for index, prompt in enumerate(suggested_prompts()):
         st.button(prompt, key=f"suggest-{index}", on_click=_queue, args=(prompt,), use_container_width=True)
 
 
@@ -595,13 +605,14 @@ def _exchange(question: str, scope: Scope, store) -> None:
     tools = ", ".join(reply.tools) if reply.tools else "none (nothing seeded for that selection)"
     caption = f"{engine} Tools: {tools}. Scope: {reply.scope_label}. Period: {reply.period_label}."
     stem = re.sub(r"[^a-z0-9]+", "-", f"{reply.scope_label}-{reply.period_label}".lower()).strip("-")[:80] or "brief"
-    st.session_state.messages.append({"role": "user", "content": question})
+    shown = scrub(reply.markdown)
+    st.session_state.messages.append({"role": "user", "content": scrub(question)})
     st.session_state.messages.append(
         {
             "role": "assistant",
-            "content": reply.markdown,
-            "caption": caption,
-            "pdf": build_pdf(reply.markdown),
+            "content": shown,
+            "caption": scrub(caption),
+            "pdf": build_pdf(shown),
             "stem": stem,
         }
     )
@@ -635,19 +646,36 @@ def _sources(hub) -> None:
             )
     st.markdown(
         '<div class="note"><p class="eyebrow">What is deliberately not here</p>'
-        "<p>No real Beyond ONE, Virgin Mobile or Friendi figures, customers, budgets or confidential material. "
+        f"<p>{html.escape(_honesty_note())}</p></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _honesty_note() -> str:
+    if neutral():
+        return (
+            "No real company figures, customers, budgets or confidential material. "
+            "No claim about commercial performance. Competitor brands are fictional. "
+            "The seeded footprint is illustrative, not a map of where the brands operate. "
+            f"Generator seed 20261129. {scrub(DISCLAIMER)}"
+        )
+    return (
+        "No real Beyond ONE, Virgin Mobile or Friendi figures, customers, budgets or confidential material. "
         "No claim about commercial performance. Competitor brands are fictional. "
         "The seeded footprint is illustrative, not a map of where the brands operate. "
-        f"Generator seed 20261129. {html.escape(DISCLAIMER)}</p></div>",
-        unsafe_allow_html=True,
+        f"Generator seed 20261129. {DISCLAIMER}"
     )
 
 
 def _section(title: str, help_text: str) -> None:
     st.markdown(
-        f'<p class="section-title">{html.escape(title)}</p><p class="section-help">{html.escape(help_text)}</p>',
+        f'<p class="section-title">{html.escape(scrub(title))}</p><p class="section-help">{html.escape(scrub(help_text))}</p>',
         unsafe_allow_html=True,
     )
+
+
+def suggested_prompts() -> tuple[str, ...]:
+    return tuple(scrub(prompt) for prompt in PROMPTS)
 
 
 def _weekly_cpi(weekly: pd.DataFrame) -> pd.DataFrame:

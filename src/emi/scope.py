@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from emi.branding import canonical_brand, label_brand
 from emi.catalog import BRANDS, MARKETS
 
 
@@ -20,9 +21,10 @@ class Scope:
     def brand_label(self) -> str:
         if not self.brands:
             return "All covered brands"
-        if len(self.brands) == 1:
-            return self.brands[0]
-        return ", ".join(self.brands)
+        labels = [label_brand(brand) for brand in self.brands]
+        if len(labels) == 1:
+            return labels[0]
+        return ", ".join(labels)
 
     def market_label(self) -> str:
         if not self.markets:
@@ -41,7 +43,7 @@ def scope_from_sidebar(
     start: date,
     end: date,
 ) -> Scope:
-    brands = None if brand_choice.startswith("All") else (brand_choice,)
+    brands = None if brand_choice.startswith("All") else (canonical_brand(brand_choice),)
     if market_choice.startswith("All"):
         markets = None
     elif market_choice == "GCC":

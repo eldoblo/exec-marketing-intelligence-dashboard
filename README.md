@@ -110,6 +110,12 @@ streamlit run app.py
 
 The app opens with a visible **Synthetic demo data** badge. No API key is required.
 
+To share screenshots without real brand, company or vendor names, set `DEMO_NEUTRAL_BRANDING=1`. That switch changes display labels only. The default run is unchanged. Brands show as Brand A (Telecom), Brand B (Mobile) and Brand C (Fintech). The three connectors show as marketing automation, mobile attribution and media monitoring.
+
+```bash
+DEMO_NEUTRAL_BRANDING=1 streamlit run app.py
+```
+
 Tests:
 
 ```bash
